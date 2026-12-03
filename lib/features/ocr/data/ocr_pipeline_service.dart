@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/network/supabase_client.dart';
+import '../../notificacoes/data/notificacoes_repository.dart';
 import '../../processos/models/processo_model.dart';
 import '../models/gemini_extracted_data.dart';
 
@@ -36,15 +37,20 @@ class OcrPipelineService {
     String? observacoes,
     DateTime? dataProtocolo,
     DateTime? dataVencimento,
+    String? clienteUserId,
   }) async {
     final user = supabaseClient.auth.currentUser;
-    final userId = user?.id ?? '';
+    final currentUserId = user?.id ?? '';
+    final ownerUserId =
+        (clienteUserId != null && clienteUserId.isNotEmpty)
+            ? clienteUserId
+            : currentUserId;
 
     // 1. Upload do Arquivo no Supabase Storage (bucket: processos-documentos)
     final sanitizedFileName =
         fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
     final storagePath =
-        '$userId/${DateTime.now().millisecondsSinceEpoch}_$sanitizedFileName';
+        '$ownerUserId/${DateTime.now().millisecondsSinceEpoch}_$sanitizedFileName';
 
     try {
       await supabaseClient.storage.from('processos-documentos').uploadBinary(
@@ -61,7 +67,7 @@ class OcrPipelineService {
 
     // 2. Gravação do Processo na tabela 'processos'
     final processoPayload = {
-      'user_id': userId,
+      'user_id': ownerUserId,
       'orgao_id': orgaoId,
       'empreendimento': empreendimento,
       'numero_protocolo': numeroProtocolo,
@@ -93,7 +99,7 @@ class OcrPipelineService {
         'mime_type': mimeType,
         'ocr_status': 'concluido',
         'ocr_dados_extraidos': extractedData.toJson(),
-        'enviado_por': userId,
+        if (currentUserId.isNotEmpty) 'enviado_por': currentUserId,
       });
     } catch (_) {
       // Ignora caso a tabela tenha restrição de RLS não impeditiva
@@ -138,6 +144,18 @@ class OcrPipelineService {
         'status_etapa': 'concluido',
       });
     } catch (_) {}
+
+    // 6. Registra notificação para o dono do processo
+    await NotificacoesRepository.registrarNotificacao(
+      userId: ownerUserId,
+      processoId: processoCriado.id,
+      titulo: totalPendencias > 0
+          ? 'Processo cadastrado com pendências'
+          : 'Novo processo cadastrado',
+      mensagem: totalPendencias > 0
+          ? 'O processo $empreendimento ($numeroProtocolo) foi registrado com $totalPendencias pendência(s).'
+          : 'O processo $empreendimento ($numeroProtocolo) foi cadastrado e está em acompanhamento.',
+    );
 
     return SalvarProcessoOcrResult(
       processo: processoCriado,

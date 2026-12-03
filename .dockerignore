@@ -1,0 +1,15 @@
+.git
+.dart_tool
+.idea
+build
+android
+ios
+linux
+macos
+windows
+Docs
+*.pdf
+*.fig
+*.docx
+.env
+novo 3.txt

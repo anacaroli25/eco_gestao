@@ -1,0 +1,33 @@
+ETAPA 2 — Desenvolvimento das funcionalidades
+
+Nesta etapa, a dupla deverá avançar na implementação do sistema, desenvolvendo as principais funcionalidades da aplicação.
+Implementação das principais telas;
+Desenvolvimento das funcionalidades;
+Integração com o banco de dados;
+Implementação das operações de cadastro e consulta;
+Configuração da navegação entre as telas;
+Adequação das interfaces aos wireframes originais.
+Link atualizado do repositório;
+Prints ou evidências das telas implementadas;
+Descrição das funcionalidades já desenvolvidas;
+Evidências da integração com o banco de dados;
+Descrição das funcionalidades que ainda precisam ser concluídas.
+
+
+ETAPA 3 - Nesta última etapa de desenvolvimento, a dupla deverá concluir as funcionalidades e disponibilizar o sistema.
+
+Finalização das funcionalidades;
+Conclusão da integração com o banco de dados;
+Revisão das interfaces e da navegação;
+Testes de funcionamento;
+Correção de erros identificados;
+Hospedagem da aplicação;
+Verificação de acesso ao sistema pela internet.
+Link de acesso ao sistema online;
+Link do repositório do código-fonte;
+Prints das principais funcionalidades;
+Descrição das funcionalidades implementadas;
+Identificação dos integrantes e suas respectivas contribuições.
+
+
+

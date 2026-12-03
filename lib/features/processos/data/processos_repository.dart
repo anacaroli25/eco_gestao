@@ -25,6 +25,38 @@ class ProcessosRepository {
 
   const ProcessosRepository();
 
+  /// Cadastra um novo órgão ambiental na tabela `orgaos_ambientais`.
+  Future<OrgaoModel> criarOrgao({
+    required String sigla,
+    required String nome,
+    required String esfera,
+  }) async {
+    final siglaLimpa = sigla.trim().toUpperCase();
+    final nomeLimpo = nome.trim();
+
+    final existente = await supabaseClient
+        .from('orgaos_ambientais')
+        .select('id, sigla, nome, esfera')
+        .ilike('sigla', siglaLimpa)
+        .maybeSingle();
+
+    if (existente != null) {
+      return OrgaoModel.fromJson(existente);
+    }
+
+    final resp = await supabaseClient
+        .from('orgaos_ambientais')
+        .insert({
+          'sigla': siglaLimpa,
+          'nome': nomeLimpo,
+          'esfera': esfera,
+        })
+        .select('id, sigla, nome, esfera')
+        .single();
+
+    return OrgaoModel.fromJson(resp);
+  }
+
   /// Busca todos os órgãos ambientais cadastrados.
   Future<List<OrgaoModel>> getOrgaos() async {
     try {
@@ -42,30 +74,78 @@ class ProcessosRepository {
       // Ignora falha de rede e usa fallback
     }
 
-    // Órgãos padrão conforme especificação do projeto
+    // Órgãos padrão (SISNAMA) caso o banco não esteja acessível
     return const [
       OrgaoModel(
         id: '1',
         sigla: 'NATURATINS',
-        nome: 'Instituto Natureza do Tocantins',
+        nome: 'Instituto Natureza do Tocantins (TO)',
         esfera: 'Estadual',
       ),
       OrgaoModel(
         id: '2',
         sigla: 'IBAMA',
-        nome: 'Instituto Brasileiro do Meio Ambiente',
+        nome: 'Instituto Brasileiro do Meio Ambiente e dos Recursos Naturais Renováveis',
         esfera: 'Federal',
       ),
       OrgaoModel(
         id: '3',
+        sigla: 'ICMBio',
+        nome: 'Instituto Chico Mendes de Conservação da Biodiversidade',
+        esfera: 'Federal',
+      ),
+      OrgaoModel(
+        id: '4',
+        sigla: 'ANA',
+        nome: 'Agência Nacional de Águas e Saneamento Básico',
+        esfera: 'Federal',
+      ),
+      OrgaoModel(
+        id: '5',
+        sigla: 'FMA',
+        nome: 'Fundação Municipal de Meio Ambiente (Palmas-TO)',
+        esfera: 'Municipal',
+      ),
+      OrgaoModel(
+        id: '6',
         sigla: 'SEDEMA',
         nome: 'Secretaria Municipal de Meio Ambiente',
         esfera: 'Municipal',
       ),
       OrgaoModel(
-        id: '4',
-        sigla: 'SEMAD',
-        nome: 'Secretaria de Meio Ambiente e Desenv. Sustentável',
+        id: '7',
+        sigla: 'SEMAD-GO',
+        nome: 'Secretaria de Estado de Meio Ambiente e Desenvolvimento Sustentável (GO)',
+        esfera: 'Estadual',
+      ),
+      OrgaoModel(
+        id: '8',
+        sigla: 'SEMA-MT',
+        nome: 'Secretaria de Estado de Meio Ambiente (MT)',
+        esfera: 'Estadual',
+      ),
+      OrgaoModel(
+        id: '9',
+        sigla: 'SEMAS-PA',
+        nome: 'Secretaria de Estado de Meio Ambiente e Sustentabilidade (PA)',
+        esfera: 'Estadual',
+      ),
+      OrgaoModel(
+        id: '10',
+        sigla: 'CETESB',
+        nome: 'Companhia Ambiental do Estado de São Paulo (SP)',
+        esfera: 'Estadual',
+      ),
+      OrgaoModel(
+        id: '11',
+        sigla: 'INEA',
+        nome: 'Instituto Estadual do Ambiente (RJ)',
+        esfera: 'Estadual',
+      ),
+      OrgaoModel(
+        id: '12',
+        sigla: 'INEMA',
+        nome: 'Instituto do Meio Ambiente e Recursos Hídricos (BA)',
         esfera: 'Estadual',
       ),
     ];
@@ -115,14 +195,17 @@ class ProcessosRepository {
         }).toList();
       }
 
-      // Se houver processos reais no banco, retorna-os
+      // Se o usuário está autenticado, retorna exatamente os processos reais do banco (mesmo se vazio)
+      if (userId != null) return list;
       if (list.isNotEmpty) return list;
     } catch (_) {
-      // Em caso de falha de conexão ou tabela ainda vazia
+      // Em caso de falha de conexão
     }
 
-    // Se o banco ainda estiver vazio no primeiro acesso, carrega os dados
-    // de demonstração fiéis às telas desenhadas no trabalho de IHC (Figma/PDF):
+    // Fallback de demonstração apenas quando não há sessão (ex: testes sem login)
+    if (supabaseClient.auth.currentUser != null) {
+      return const [];
+    }
     var demoList = _getDemonstracaoProcessos();
 
     if (status != null && status.isNotEmpty && status != 'todos') {

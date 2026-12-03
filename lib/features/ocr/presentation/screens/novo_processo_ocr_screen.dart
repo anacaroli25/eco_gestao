@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../consultor/data/consultor_repository.dart';
 import '../../../processos/data/processos_repository.dart';
 import '../../../processos/models/processo_model.dart';
 import '../../data/ocr_pipeline_service.dart';
@@ -35,12 +36,18 @@ class NovoProcessoOcrScreen extends StatefulWidget {
   final ProcessosRepository repository;
   final GeminiOcrService ocrService;
   final OcrPipelineService pipelineService;
+  final ConsultorRepository consultorRepository;
+  final bool modoConsultor;
+  final String? initialClienteId;
 
   const NovoProcessoOcrScreen({
     super.key,
     this.repository = const ProcessosRepository(),
     this.ocrService = const GeminiOcrService(),
     this.pipelineService = const OcrPipelineService(),
+    this.consultorRepository = const ConsultorRepository(),
+    this.modoConsultor = false,
+    this.initialClienteId,
   });
 
   @override
@@ -58,6 +65,8 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
   String _selectedOrgaoId = '1';
   String _selectedTipoLicenca = 'Licença de Operação (LO)';
   String _selectedStatus = 'em_analise';
+  List<ClienteResumoModel> _clientes = [];
+  String? _selectedClienteId;
 
   Uint8List? _fileBytes;
   String? _fileName;
@@ -76,6 +85,162 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
   void initState() {
     super.initState();
     _carregarOrgaos();
+    _carregarClientesSeConsultor();
+  }
+
+  Future<void> _carregarClientesSeConsultor() async {
+    final isConsultor = widget.modoConsultor ||
+        await widget.consultorRepository.isConsultorOuAdmin();
+    if (!isConsultor) return;
+
+    final clientes = await widget.consultorRepository.listarClientes();
+    if (mounted) {
+      setState(() {
+        _clientes = clientes;
+        if (clientes.isNotEmpty) {
+          final inicialValido = widget.initialClienteId != null &&
+              clientes.any((c) => c.id == widget.initialClienteId);
+          if (inicialValido) {
+            _selectedClienteId = widget.initialClienteId;
+          } else {
+            _selectedClienteId ??= clientes.first.id;
+          }
+        }
+      });
+    }
+  }
+
+  Future<void> _abrirNovoOrgaoDialog() async {
+    final siglaCtrl = TextEditingController();
+    final nomeCtrl = TextEditingController();
+    String esfera = 'Municipal';
+
+    final criado = await showDialog<OrgaoModel>(
+      context: context,
+      builder: (dialogCtx) {
+        bool salvando = false;
+        String? erro;
+        return StatefulBuilder(
+          builder: (context, setModalState) => AlertDialog(
+            title: Text(
+              'Cadastrar órgão ambiental',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                fontSize: 17,
+              ),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: siglaCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Sigla',
+                      hintText: 'Ex.: SEMMA-PALMAS',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nomeCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nome completo do órgão',
+                      hintText: 'Ex.: Secretaria Municipal de Meio Ambiente',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: esfera,
+                    decoration: const InputDecoration(labelText: 'Esfera'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'Municipal',
+                        child: Text('Municipal'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Estadual',
+                        child: Text('Estadual'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Federal',
+                        child: Text('Federal'),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setModalState(() => esfera = v);
+                    },
+                  ),
+                  if (erro != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      erro!,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColors.statusComPendencia,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: salvando ? null : () => Navigator.pop(dialogCtx),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: salvando
+                    ? null
+                    : () async {
+                        if (siglaCtrl.text.trim().isEmpty ||
+                            nomeCtrl.text.trim().isEmpty) {
+                          setModalState(() {
+                            erro = 'Informe a sigla e o nome do órgão.';
+                          });
+                          return;
+                        }
+                        setModalState(() {
+                          salvando = true;
+                          erro = null;
+                        });
+                        try {
+                          final novo = await widget.repository.criarOrgao(
+                            sigla: siglaCtrl.text,
+                            nome: nomeCtrl.text,
+                            esfera: esfera,
+                          );
+                          if (dialogCtx.mounted) {
+                            Navigator.pop(dialogCtx, novo);
+                          }
+                        } catch (e) {
+                          setModalState(() {
+                            salvando = false;
+                            erro = 'Não foi possível salvar: $e';
+                          });
+                        }
+                      },
+                child: Text(salvando ? 'Salvando...' : 'Salvar'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    siglaCtrl.dispose();
+    nomeCtrl.dispose();
+
+    if (criado != null && mounted) {
+      await _carregarOrgaos();
+      if (!mounted) return;
+      setState(() {
+        if (!_orgaos.any((o) => o.id == criado.id)) {
+          _orgaos = [..._orgaos, criado];
+        }
+        _selectedOrgaoId = criado.id;
+      });
+    }
   }
 
   @override
@@ -234,8 +399,23 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
     if (lower.contains('operação') || lower.contains('lo')) {
       return 'Licença de Operação (LO)';
     }
+    if (lower.contains('única') || lower.contains('lau')) {
+      return 'Licença Ambiental Única (LAU)';
+    }
+    if (lower.contains('simplificada') || lower.contains('las')) {
+      return 'Licença Ambiental Simplificada (LAS)';
+    }
     if (lower.contains('outorga')) {
       return 'Outorga de Água';
+    }
+    if (lower.contains('supress') || lower.contains('asv')) {
+      return 'Supressão Vegetal (ASV)';
+    }
+    if (lower.contains('car') || lower.contains('cadastro ambiental')) {
+      return 'CAR (Cadastro Ambiental Rural)';
+    }
+    if (lower.contains('autorização') || lower.contains('autorizacao')) {
+      return 'Autorização Ambiental (AA)';
     }
     return 'Licença de Operação (LO)';
   }
@@ -376,6 +556,10 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
             ))
         .toList();
 
+    final statusFinal = pendenciasFinais.isNotEmpty
+        ? 'com_pendencia'
+        : (_selectedStatus == 'com_pendencia' ? 'em_analise' : _selectedStatus);
+
     try {
       final result = await widget.pipelineService.salvarProcessoCompleto(
         extractedData: _extractedData ??
@@ -384,7 +568,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
               empreendimento: _empController.text.trim(),
               orgao: _selectedOrgaoId,
               tipoLicenca: _selectedTipoLicenca,
-              statusSugerido: _selectedStatus,
+              statusSugerido: statusFinal,
               resumoAndamento: _obsController.text.trim(),
             ),
         fileBytes: _fileBytes!,
@@ -394,10 +578,11 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
         empreendimento: _empController.text.trim(),
         numeroProtocolo: _protoController.text.trim(),
         tipoLicenca: _selectedTipoLicenca,
-        status: pendenciasFinais.isNotEmpty ? 'com_pendencia' : _selectedStatus,
+        status: statusFinal,
         pendenciasConfirmadas: pendenciasFinais,
         dataLimiteResposta: _dataLimiteResposta,
         observacoes: _obsController.text.trim(),
+        clienteUserId: _selectedClienteId,
       );
 
       if (!mounted) return;
@@ -702,6 +887,35 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
           ),
           const SizedBox(height: 14),
 
+          if (_clientes.isNotEmpty) ...[
+            Text(
+              'Cliente do processo',
+              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _clientes.any((c) => c.id == _selectedClienteId)
+                  ? _selectedClienteId
+                  : null,
+              items: _clientes.map((c) {
+                return DropdownMenuItem(
+                  value: c.id,
+                  child: Text(
+                    c.cpfCnpj != null && c.cpfCnpj!.isNotEmpty
+                        ? '${c.nomeCompleto} (${c.cpfCnpj})'
+                        : c.nomeCompleto,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) setState(() => _selectedClienteId = val);
+              },
+            ),
+            const SizedBox(height: 14),
+          ],
+
           // Empreendimento
           Text(
             'Empreendimento / Propriedade',
@@ -735,17 +949,38 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
           const SizedBox(height: 14),
 
           // Órgão
-          Text(
-            'Órgão Ambiental',
-            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Órgão Ambiental',
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              TextButton.icon(
+                onPressed: _abrirNovoOrgaoDialog,
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Outro órgão'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-            value: _selectedOrgaoId,
+            isExpanded: true,
+            initialValue: _orgaos.any((o) => o.id == _selectedOrgaoId)
+                ? _selectedOrgaoId
+                : null,
             items: _orgaos.map((org) {
               return DropdownMenuItem(
                 value: org.id,
-                child: Text('${org.sigla} - ${org.nome}', overflow: TextOverflow.ellipsis),
+                child: Text(
+                  '${org.sigla} - ${org.nome}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               );
             }).toList(),
             onChanged: (val) {
@@ -761,7 +996,8 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
           ),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-            value: _selectedTipoLicenca,
+            isExpanded: true,
+            initialValue: _selectedTipoLicenca,
             items: const [
               DropdownMenuItem(
                 value: 'Licença Prévia (LP)',
@@ -776,8 +1012,28 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
                 child: Text('Licença de Operação (LO)'),
               ),
               DropdownMenuItem(
+                value: 'Licença Ambiental Única (LAU)',
+                child: Text('Licença Ambiental Única (LAU)'),
+              ),
+              DropdownMenuItem(
+                value: 'Licença Ambiental Simplificada (LAS)',
+                child: Text('Licença Ambiental Simplificada (LAS)'),
+              ),
+              DropdownMenuItem(
                 value: 'Outorga de Água',
                 child: Text('Outorga de Água'),
+              ),
+              DropdownMenuItem(
+                value: 'Autorização Ambiental (AA)',
+                child: Text('Autorização Ambiental (AA)'),
+              ),
+              DropdownMenuItem(
+                value: 'Supressão Vegetal (ASV)',
+                child: Text('Supressão Vegetal (ASV)'),
+              ),
+              DropdownMenuItem(
+                value: 'CAR (Cadastro Ambiental Rural)',
+                child: Text('CAR (Cadastro Ambiental Rural)'),
               ),
             ],
             onChanged: (val) {
@@ -859,7 +1115,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'Pendências e Exigências ($countAtivas)',
+                        'Pendências e Condicionantes ($countAtivas)',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -873,7 +1129,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
               TextButton.icon(
                 onPressed: _adicionarNovaPendenciaManual,
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Nova Pendência'),
+                label: const Text('Adicionar'),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primaryDark,
                   textStyle: GoogleFonts.inter(
@@ -886,7 +1142,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Marque e confirme os documentos solicitados pelo órgão que deverão ser providenciados:',
+            'Confirme as exigências documentais solicitadas pelo órgão ou condicionantes da licença:',
             style: GoogleFonts.inter(
               fontSize: 12.5,
               color: AppColors.textSecondary,

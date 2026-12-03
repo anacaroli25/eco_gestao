@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:eco_gestao/features/admin/presentation/screens/super_admin_screen.dart';
 import 'package:eco_gestao/features/auth/presentation/screens/login_screen.dart';
+import 'package:eco_gestao/features/consultor/presentation/screens/consultor_screen.dart';
 import 'package:eco_gestao/features/navigation/presentation/screens/main_shell_screen.dart';
 import 'package:eco_gestao/features/pendencias/presentation/screens/pendencias_acoes_screen.dart';
 import 'package:eco_gestao/features/processos/models/processo_model.dart';
@@ -80,9 +82,19 @@ void main() {
 
       expect(find.text('Adicionar processo'), findsOneWidget);
 
-      await tester.tap(find.text('Perfil').last);
-      await tester.pump();
+      await tester.tap(find.text('Notificações').last);
+      await tester.pumpAndSettle();
 
+      expect(
+        find.text('Acompanhe avisos de pendências e atualizações.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Perfil').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dados cadastrais'), findsOneWidget);
+      expect(find.text('Salvar alterações'), findsOneWidget);
       expect(find.text('Sair da conta'), findsOneWidget);
     },
   );
@@ -151,4 +163,43 @@ void main() {
       );
     },
   );
+
+  testWidgets('Painel do Consultor exibe resumo e filtros', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const EcoGestaoApp(
+        homeOverride: Scaffold(body: ConsultorScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Painel do Consultor Ambiental'), findsOneWidget);
+    expect(find.text('Novo cliente'), findsOneWidget);
+    expect(find.text('Novo processo'), findsOneWidget);
+    expect(find.text('Ver clientes'), findsOneWidget);
+    expect(find.text('Filtrar por cliente'), findsOneWidget);
+    expect(find.text('Indicadores (BI)'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Filtrar por status'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Filtrar por status'), findsOneWidget);
+  });
+
+  testWidgets('Painel SuperAdmin exibe resumo, novo acesso e filtro por perfil',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const EcoGestaoApp(
+        homeOverride: Scaffold(body: SuperAdminScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Painel SuperAdmin'), findsOneWidget);
+    expect(find.text('Novo acesso'), findsOneWidget);
+    expect(find.text('Filtrar por perfil'), findsOneWidget);
+  });
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../auth/data/auth_service.dart';
+import '../../../notificacoes/data/notificacoes_repository.dart';
+import '../../../notificacoes/models/notificacao_model.dart';
 import '../../../processos/data/processos_repository.dart';
 import '../../../processos/models/processo_model.dart';
 import '../../../processos/presentation/screens/processo_detalhes_screen.dart';
@@ -13,6 +15,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onNavigateToProcessos;
   final VoidCallback? onDataChanged;
   final ProcessosRepository repository;
+  final NotificacoesRepository notificacoesRepository;
   final AuthService authService;
 
   const HomeScreen({
@@ -21,6 +24,7 @@ class HomeScreen extends StatefulWidget {
     this.onNavigateToProcessos,
     this.onDataChanged,
     this.repository = const ProcessosRepository(),
+    this.notificacoesRepository = const NotificacoesRepository(),
     this.authService = const AuthService(),
   });
 
@@ -32,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   ProcessoContadores _contadores = const ProcessoContadores();
   List<ProcessoModel> _recentes = [];
+  NotificacaoModel? _notificacaoRecente;
 
   @override
   void initState() {
@@ -52,11 +57,14 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final contadores = await widget.repository.getContadores();
       final processos = await widget.repository.getProcessos();
+      final notificacoes = await widget.notificacoesRepository.getNotificacoes();
 
       if (!mounted) return;
       setState(() {
         _contadores = contadores;
         _recentes = processos.take(2).toList();
+        _notificacaoRecente =
+            notificacoes.isNotEmpty ? notificacoes.first : null;
         _isLoading = false;
       });
     } catch (_) {
@@ -80,6 +88,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _abrirNotificacaoPendencia() async {
+    final notif = _notificacaoRecente;
+    if (notif != null) {
+      if (!notif.lida) {
+        await widget.notificacoesRepository.marcarComoLida(notif.id);
+        widget.onDataChanged?.call();
+      }
+      if (notif.processoId != null && notif.processoId!.isNotEmpty) {
+        final processo = await widget.notificacoesRepository
+            .buscarProcessoPorId(notif.processoId!);
+        if (!mounted) return;
+        if (processo != null) {
+          await _abrirDetalhesProcesso(processo);
+          return;
+        }
+      }
+    }
+
     final pendentes = await widget.repository.getProcessos(
       status: 'com_pendencia',
     );
@@ -137,39 +162,44 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               )
             else
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.5,
-                children: [
-                  _MetricCard(
-                    count: _contadores.emAndamento,
-                    label: 'Em andamento',
-                    icon: Icons.folder_outlined,
-                    iconColor: AppColors.statusEmAndamento,
-                  ),
-                  _MetricCard(
-                    count: _contadores.emAnalise,
-                    label: 'Em análise',
-                    icon: Icons.schedule_outlined,
-                    iconColor: AppColors.statusEmAnalise,
-                  ),
-                  _MetricCard(
-                    count: _contadores.comPendencia,
-                    label: 'Com pendências',
-                    icon: Icons.warning_amber_rounded,
-                    iconColor: AppColors.statusComPendencia,
-                  ),
-                  _MetricCard(
-                    count: _contadores.licencaEmitida,
-                    label: 'Licenças emitidas',
-                    icon: Icons.check_circle_outline_rounded,
-                    iconColor: AppColors.statusLicencaEmitida,
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cols = constraints.maxWidth >= 700 ? 4 : 2;
+                  return GridView.count(
+                    crossAxisCount: cols,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: cols == 4 ? 1.35 : 1.5,
+                    children: [
+                      _MetricCard(
+                        count: _contadores.emAndamento,
+                        label: 'Em andamento',
+                        icon: Icons.folder_outlined,
+                        iconColor: AppColors.statusEmAndamento,
+                      ),
+                      _MetricCard(
+                        count: _contadores.emAnalise,
+                        label: 'Em análise',
+                        icon: Icons.schedule_outlined,
+                        iconColor: AppColors.statusEmAnalise,
+                      ),
+                      _MetricCard(
+                        count: _contadores.comPendencia,
+                        label: 'Com pendências',
+                        icon: Icons.warning_amber_rounded,
+                        iconColor: AppColors.statusComPendencia,
+                      ),
+                      _MetricCard(
+                        count: _contadores.licencaEmitida,
+                        label: 'Licenças emitidas',
+                        icon: Icons.check_circle_outline_rounded,
+                        iconColor: AppColors.statusLicencaEmitida,
+                      ),
+                    ],
+                  );
+                },
               ),
 
             const SizedBox(height: 28),
@@ -244,74 +274,118 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 12),
 
-            Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: _abrirNotificacaoPendencia,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: AppColors.primaryMedium.withOpacity(0.3),
+            if (_notificacaoRecente == null)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.notifications_none_rounded,
+                      color: AppColors.textMuted,
+                      size: 22,
                     ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.notifications_active_outlined,
-                          color: AppColors.primaryDark,
-                          size: 20,
-                        ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Nenhuma notificação recente',
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Quando houver movimentações nos seus processos, você verá aqui.',
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Documentos solicitados',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Há documentos pendentes no Loteamento Verde.',
-                              style: GoogleFonts.inter(
-                                fontSize: 12.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Hoje, às 09:30 • Toque para visualizar',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: _abrirNotificacaoPendencia,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.primaryMedium.withValues(alpha: 0.3),
                       ),
-                    ],
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryLight,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.notifications_active_outlined,
+                            color: AppColors.primaryDark,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _notificacaoRecente!.titulo,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _notificacaoRecente!.mensagem,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Toque para visualizar',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             const SizedBox(height: 20),
           ],
         ),

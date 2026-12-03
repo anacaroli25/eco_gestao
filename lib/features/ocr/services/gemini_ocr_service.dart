@@ -40,12 +40,12 @@ Retorne OBRIGATORIAMENTE um objeto JSON estrito com o seguinte esquema:
   "orgao": "string (ex: NATURATINS, IBAMA, SEDEMA, SEMAD)",
   "tipo_licenca": "string (ex: Licença Prévia (LP), Licença de Instalação (LI), Licença de Operação (LO), Outorga de Água)",
   "status_sugerido": "string (um entre: 'em_andamento', 'em_analise', 'com_pendencia', 'licenca_emitida')",
-  "resumo_andamento": "string (breve resumo do que se trata o documento)",
+  "resumo_andamento": "string (breve resumo do que se trata o documento, incluindo validade/vencimento se houver)",
   "data_protocolo": "string (formato YYYY-MM-DD se encontrada)",
-  "data_limite_resposta": "string (formato YYYY-MM-DD para resposta a pendências, se houver)",
+  "data_limite_resposta": "string (formato YYYY-MM-DD para resposta a pendências ou vencimento da condicionante, se houver)",
   "pendencias_identificadas": [
     {
-      "titulo": "string",
+      "titulo": "string (exigência documental ou condicionante, ex: 'Condicionante 1 - Monitoramento hídrico')",
       "descricao": "string"
     }
   ],
@@ -54,6 +54,7 @@ Retorne OBRIGATORIAMENTE um objeto JSON estrito com o seguinte esquema:
     "descricao": "string"
   }
 }
+Se o documento for uma licença já emitida (LP, LI, LO, LAU, LAS, Outorga) com condicionantes a cumprir, extraia cada condicionante relevante dentro de "pendencias_identificadas" iniciando o título com "Condicionante X - ...".
 Caso não encontre algum campo específico, preencha com base no contexto do documento ou use estimativa plausível com base no tipo de documento.
 ''';
 
