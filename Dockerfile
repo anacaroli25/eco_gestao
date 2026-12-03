@@ -5,8 +5,13 @@ FROM ghcr.io/cirruslabs/flutter:stable AS builder
 
 WORKDIR /app
 
+RUN git config --global --add safe.directory /sdks/flutter \
+    && flutter channel stable \
+    && flutter upgrade --force \
+    && flutter config --enable-web
+
 COPY pubspec.yaml ./
-RUN flutter config --enable-web && flutter pub get
+RUN flutter pub get
 
 COPY . .
 
