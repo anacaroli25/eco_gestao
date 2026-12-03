@@ -1,14 +1,26 @@
 # ==========================================
-# Estágio 1: Build do Flutter Web
+# Estágio 1: Build do Flutter Web (Flutter 3.50.1 / Dart 3.14.0)
 # ==========================================
-FROM ghcr.io/cirruslabs/flutter:stable AS builder
+FROM debian:bookworm-slim AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    git \
+    unzip \
+    xz-utils \
+    ca-certificates \
+    libglu1-mesa \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.1-stable.tar.xz \
+    | tar -xJ -C /opt \
+    && git config --global --add safe.directory /opt/flutter
+
+ENV PATH="/opt/flutter/bin:${PATH}"
+
+RUN flutter config --no-analytics --enable-web
 
 WORKDIR /app
-
-RUN git config --global --add safe.directory /sdks/flutter \
-    && flutter channel stable \
-    && flutter upgrade --force \
-    && flutter config --enable-web
 
 COPY pubspec.yaml ./
 RUN flutter pub get
