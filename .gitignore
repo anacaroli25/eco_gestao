@@ -120,3 +120,12 @@ app.*.symbols
 
 # Environment variables
 .env
+
+# Arquivos locais / confidenciais (não enviar ao GitHub)
+PassoaPasso.md
+PassoaPasso.txt
+arrumar.txt
+ativar.ps1
+supabase_rls_e_storage.sql
+supabase_schema.sql
+novo 3.txt
