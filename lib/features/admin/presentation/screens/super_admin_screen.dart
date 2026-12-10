@@ -417,32 +417,44 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                           : (v) => setModalState(() => ativo = v),
                     ),
                     const Divider(),
-                    Text(
-                      'Permissões específicas',
-                      style: GoogleFonts.poppins(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    ...UsuarioSistemaModel.labelsPermissoes.entries
-                        .map((entry) {
-                      return CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        value: permissoes[entry.key] ?? true,
-                        title: Text(
-                          entry.value,
-                          style: GoogleFonts.inter(fontSize: 12.5),
+                    if (role != 'cliente') ...[
+                      Text(
+                        'Permissões específicas',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                        onChanged: (v) {
-                          setModalState(() {
-                            permissoes[entry.key] = v ?? true;
-                          });
-                        },
-                      );
-                    }),
+                      ),
+                      const SizedBox(height: 4),
+                      ...UsuarioSistemaModel.labelsPermissoes.entries
+                          .map((entry) {
+                        return CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: permissoes[entry.key] ?? true,
+                          title: Text(
+                            entry.value,
+                            style: GoogleFonts.inter(fontSize: 12.5),
+                          ),
+                          onChanged: (v) {
+                            setModalState(() {
+                              permissoes[entry.key] = v ?? true;
+                            });
+                          },
+                        );
+                      }),
+                    ] else
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Clientes apenas acompanham seus processos e enviam documentos de pendências solicitadas.',
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
                     if (erro != null) ...[
                       const SizedBox(height: 10),
                       Text(

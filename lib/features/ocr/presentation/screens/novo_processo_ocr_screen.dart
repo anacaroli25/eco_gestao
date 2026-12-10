@@ -482,7 +482,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Revise o resumo antes de salvar no Supabase e enviar o documento ao Storage:',
+                  'Revise o resumo antes de salvar o processo e anexar o documento:',
                   style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 14),
@@ -515,7 +515,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
                 minimumSize: const Size(120, 42),
               ),
               onPressed: () => Navigator.pop(dialogCtx, true),
-              child: const Text('Salvar no Supabase'),
+              child: const Text('Salvar processo'),
             ),
           ],
         );
@@ -592,7 +592,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
       scaffoldMessenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Processo e arquivo salvos com sucesso no Supabase! (${result.pendenciasCriadas} pendências registradas)',
+            'Processo e arquivo salvos com sucesso! (${result.pendenciasCriadas} pendências registradas)',
           ),
           backgroundColor: AppColors.statusLicencaEmitida,
           duration: const Duration(seconds: 4),
@@ -691,7 +691,7 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
                         ),
                       )
                     : Text(
-                        'Revisar e Salvar no Supabase',
+                        'Revisar e Salvar Processo',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,

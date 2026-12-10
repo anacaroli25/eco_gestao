@@ -80,7 +80,11 @@ void main() {
       await tester.tap(find.text('Processos').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Adicionar processo'), findsOneWidget);
+      expect(
+        find.text('Todos os seus processos ambientais, organizados em um só lugar.'),
+        findsOneWidget,
+      );
+      expect(find.text('Adicionar processo'), findsNothing);
 
       await tester.tap(find.text('Notificações').last);
       await tester.pumpAndSettle();
