@@ -12,12 +12,14 @@ class ConsultorProcessoScreen extends StatefulWidget {
   final ProcessoModel processo;
   final ConsultorRepository consultorRepository;
   final ProcessoDetalhesRepository detalhesRepository;
+  final Map<String, bool>? permissoes;
 
   const ConsultorProcessoScreen({
     super.key,
     required this.processo,
     this.consultorRepository = const ConsultorRepository(),
     this.detalhesRepository = const ProcessoDetalhesRepository(),
+    this.permissoes,
   });
 
   @override
@@ -389,6 +391,10 @@ class _ConsultorProcessoScreenState extends State<ConsultorProcessoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final podeAlterarStatus = widget.permissoes?['pode_alterar_status'] ?? true;
+    final podeAprovarPendencias =
+        widget.permissoes?['pode_aprovar_pendencias'] ?? true;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -466,12 +472,16 @@ class _ConsultorProcessoScreenState extends State<ConsultorProcessoScreen> {
                             children: [
                               Expanded(
                                 child: ElevatedButton.icon(
-                                  onPressed:
-                                      _isSaving ? null : _alterarStatusDialog,
+                                  onPressed: (_isSaving || !podeAlterarStatus)
+                                      ? null
+                                      : _alterarStatusDialog,
                                   icon: const Icon(Icons.sync_alt_rounded,
                                       size: 18),
                                   label: Text(
-                                      'Status: ${_processo.statusLabel}'),
+                                    podeAlterarStatus
+                                        ? 'Status: ${_processo.statusLabel}'
+                                        : 'Status: ${_processo.statusLabel} (somente leitura)',
+                                  ),
                                 ),
                               ),
                             ],
@@ -491,11 +501,12 @@ class _ConsultorProcessoScreenState extends State<ConsultorProcessoScreen> {
                             color: AppColors.textPrimary,
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: _isSaving ? null : _novaPendenciaDialog,
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Solicitar'),
-                        ),
+                        if (podeAprovarPendencias)
+                          TextButton.icon(
+                            onPressed: _isSaving ? null : _novaPendenciaDialog,
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Solicitar'),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -579,41 +590,54 @@ class _ConsultorProcessoScreenState extends State<ConsultorProcessoScreen> {
                               ],
                               if (!resolvido) ...[
                                 const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton(
-                                        onPressed: _isSaving
-                                            ? null
-                                            : () =>
-                                                _avaliarPendencia(p, false),
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor:
-                                              AppColors.statusComPendencia,
-                                          side: const BorderSide(
-                                            color: AppColors.statusComPendencia,
+                                if (podeAprovarPendencias)
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: OutlinedButton(
+                                          onPressed: _isSaving
+                                              ? null
+                                              : () =>
+                                                  _avaliarPendencia(p, false),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor:
+                                                AppColors.statusComPendencia,
+                                            side: const BorderSide(
+                                              color:
+                                                  AppColors.statusComPendencia,
+                                            ),
+                                            minimumSize: const Size(0, 40),
                                           ),
-                                          minimumSize: const Size(0, 40),
-                                        ),
-                                        child: const Text('Pedir reenvio'),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: ElevatedButton(
-                                        onPressed: _isSaving
-                                            ? null
-                                            : () => _avaliarPendencia(p, true),
-                                        style: ElevatedButton.styleFrom(
-                                          minimumSize: const Size(0, 40),
-                                        ),
-                                        child: Text(
-                                          emAnalise ? 'Aprovar envio' : 'Resolver',
+                                          child: const Text('Pedir reenvio'),
                                         ),
                                       ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: ElevatedButton(
+                                          onPressed: _isSaving
+                                              ? null
+                                              : () =>
+                                                  _avaliarPendencia(p, true),
+                                          style: ElevatedButton.styleFrom(
+                                            minimumSize: const Size(0, 40),
+                                          ),
+                                          child: Text(
+                                            emAnalise
+                                                ? 'Aprovar envio'
+                                                : 'Resolver',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else
+                                  Text(
+                                    'Sem permissão para aprovar ou solicitar pendências.',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: AppColors.textMuted,
                                     ),
-                                  ],
-                                ),
+                                  ),
                               ],
                             ],
                           ),

@@ -202,4 +202,25 @@ void main() {
     expect(find.text('Novo acesso'), findsOneWidget);
     expect(find.text('Filtrar por perfil'), findsOneWidget);
   });
+
+  testWidgets('Painel do Consultor respeita permissoes desabilitadas', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const EcoGestaoApp(
+        homeOverride: Scaffold(
+          body: ConsultorScreen(
+            permissoes: {
+              'pode_criar_clientes': false,
+              'pode_cadastrar_processos': false,
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Novo cliente'), findsNothing);
+    expect(find.text('Novo processo'), findsNothing);
+  });
 }

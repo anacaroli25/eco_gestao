@@ -13,6 +13,8 @@ class ProcessosListScreen extends StatefulWidget {
   final VoidCallback? onNavigateToHome;
   final VoidCallback? onDataChanged;
   final ProcessosRepository repository;
+  final bool podeCadastrarProcessos;
+  final bool podeCadastrarOrgaos;
 
   const ProcessosListScreen({
     super.key,
@@ -20,6 +22,8 @@ class ProcessosListScreen extends StatefulWidget {
     this.onNavigateToHome,
     this.onDataChanged,
     this.repository = const ProcessosRepository(),
+    this.podeCadastrarProcessos = true,
+    this.podeCadastrarOrgaos = true,
   });
 
   @override
@@ -102,7 +106,9 @@ class _ProcessosListScreenState extends State<ProcessosListScreen> {
   Future<void> _abrirTelaNovoProcesso() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => const NovoProcessoOcrScreen(),
+        builder: (_) => NovoProcessoOcrScreen(
+          podeCadastrarOrgaos: widget.podeCadastrarOrgaos,
+        ),
       ),
     );
 
@@ -166,21 +172,22 @@ class _ProcessosListScreenState extends State<ProcessosListScreen> {
               const SizedBox(height: 16),
 
               // 2. Botão de Adicionar Processo
-              ElevatedButton.icon(
-                onPressed: _abrirTelaNovoProcesso,
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Adicionar processo'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryDark,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              if (widget.podeCadastrarProcessos) ...[
+                ElevatedButton.icon(
+                  onPressed: _abrirTelaNovoProcesso,
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text('Adicionar processo'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryDark,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
-              ),
-
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
 
               // 3. Campo de Busca Textual
               TextField(

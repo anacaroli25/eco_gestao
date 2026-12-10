@@ -92,7 +92,10 @@ class _ConsultorScreenState extends State<ConsultorScreen> {
   Future<void> _abrirAnalise(ProcessoModel processo) async {
     final mudou = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => ConsultorProcessoScreen(processo: processo),
+        builder: (_) => ConsultorProcessoScreen(
+          processo: processo,
+          permissoes: widget.permissoes,
+        ),
       ),
     );
 
@@ -103,11 +106,14 @@ class _ConsultorScreenState extends State<ConsultorScreen> {
   }
 
   Future<void> _abrirNovoProcesso({String? clienteId}) async {
+    final podeCadastrarOrgaos =
+        widget.permissoes?['pode_cadastrar_orgaos'] ?? true;
     final salvou = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => NovoProcessoOcrScreen(
           modoConsultor: true,
           initialClienteId: clienteId ?? _clienteSelecionado?.id,
+          podeCadastrarOrgaos: podeCadastrarOrgaos,
         ),
       ),
     );
@@ -554,6 +560,8 @@ class _ConsultorScreenState extends State<ConsultorScreen> {
             _ClienteResumoCard(
               cliente: _clienteSelecionado!,
               bi: _bi,
+              podeCadastrarProcessos:
+                  widget.permissoes?['pode_cadastrar_processos'] ?? true,
               onLimpar: () => _selecionarCliente(null),
               onNovoProcesso: () =>
                   _abrirNovoProcesso(clienteId: _clienteSelecionado!.id),
@@ -641,12 +649,14 @@ class _ConsultorScreenState extends State<ConsultorScreen> {
 class _ClienteResumoCard extends StatelessWidget {
   final ClienteResumoModel cliente;
   final ConsultorBiResumo bi;
+  final bool podeCadastrarProcessos;
   final VoidCallback onLimpar;
   final VoidCallback onNovoProcesso;
 
   const _ClienteResumoCard({
     required this.cliente,
     required this.bi,
+    this.podeCadastrarProcessos = true,
     required this.onLimpar,
     required this.onNovoProcesso,
   });
@@ -742,15 +752,17 @@ class _ClienteResumoCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onNovoProcesso,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Novo processo para este cliente'),
+          if (podeCadastrarProcessos) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onNovoProcesso,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Novo processo para este cliente'),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

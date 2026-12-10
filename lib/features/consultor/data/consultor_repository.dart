@@ -95,6 +95,8 @@ class PerfilAcessoModel {
   bool get isAdmin => role == 'admin';
   bool get isConsultor => role == 'consultor';
   bool get isConsultorOuAdmin => isAdmin || isConsultor;
+
+  bool temPermissao(String chave) => permissoes[chave] ?? true;
 }
 
 class ConsultorRepository {

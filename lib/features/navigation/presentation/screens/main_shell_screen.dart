@@ -61,12 +61,20 @@ class _MainShellScreenState extends State<MainShellScreen> {
     });
   }
 
+  Future<void> _recarregarPerfilSilencioso() async {
+    final perfil = await widget.consultorRepository.getPerfilAcessoAtual();
+    if (!mounted) return;
+    setState(() => _perfil = perfil);
+  }
+
   void _selectTab(int index) {
     setState(() => _currentIndex = index);
+    _recarregarPerfilSilencioso();
   }
 
   void _triggerRefresh() {
     setState(() => _refreshTick++);
+    _recarregarPerfilSilencioso();
   }
 
   void _goHomeAndRefresh(int homeIndex) {
@@ -182,6 +190,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
           refreshTick: _refreshTick,
           onNavigateToHome: () => _goHomeAndRefresh(homeIndex),
           onDataChanged: _triggerRefresh,
+          podeCadastrarProcessos:
+              _perfil.temPermissao('pode_cadastrar_processos'),
+          podeCadastrarOrgaos: _perfil.temPermissao('pode_cadastrar_orgaos'),
         ),
       ),
       _NavDestino(

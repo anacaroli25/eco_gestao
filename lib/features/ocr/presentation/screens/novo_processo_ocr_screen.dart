@@ -39,6 +39,7 @@ class NovoProcessoOcrScreen extends StatefulWidget {
   final ConsultorRepository consultorRepository;
   final bool modoConsultor;
   final String? initialClienteId;
+  final bool podeCadastrarOrgaos;
 
   const NovoProcessoOcrScreen({
     super.key,
@@ -48,6 +49,7 @@ class NovoProcessoOcrScreen extends StatefulWidget {
     this.consultorRepository = const ConsultorRepository(),
     this.modoConsultor = false,
     this.initialClienteId,
+    this.podeCadastrarOrgaos = true,
   });
 
   @override
@@ -956,16 +958,17 @@ class _NovoProcessoOcrScreenState extends State<NovoProcessoOcrScreen> {
                 'Órgão Ambiental',
                 style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
               ),
-              TextButton.icon(
-                onPressed: _abrirNovoOrgaoDialog,
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Outro órgão'),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              if (widget.podeCadastrarOrgaos)
+                TextButton.icon(
+                  onPressed: _abrirNovoOrgaoDialog,
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Outro órgão'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 6),

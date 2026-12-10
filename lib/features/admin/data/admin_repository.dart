@@ -256,20 +256,25 @@ class AdminRepository {
     required bool ativo,
     required Map<String, bool> permissoes,
   }) async {
-    final agoraIso = DateTime.now().toUtc().toIso8601String();
-    try {
-      await supabaseClient.from('profiles').update({
-        'role': role,
-        'ativo': ativo,
-        'permissoes': permissoes,
-        'updated_at': agoraIso,
-      }).eq('id', id);
-    } catch (_) {
-      await supabaseClient.from('profiles').update({
-        'role': role,
-        'updated_at': agoraIso,
-      }).eq('id', id);
+    final meuId = supabaseClient.auth.currentUser?.id;
+    if (meuId != null && id == meuId && (role != 'admin' || !ativo)) {
+      throw Exception(
+        'Por segurança, você não pode rebaixar ou desativar sua própria conta de SuperAdmin.',
+      );
     }
+
+    final agoraIso = DateTime.now().toUtc().toIso8601String();
+    await supabaseClient
+        .from('profiles')
+        .update({
+          'role': role,
+          'ativo': ativo,
+          'permissoes': permissoes,
+          'updated_at': agoraIso,
+        })
+        .eq('id', id)
+        .select('id')
+        .single();
   }
 
   String _traduzirErro(String raw) {

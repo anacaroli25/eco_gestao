@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/network/supabase_client.dart';
 import '../../../consultor/data/consultor_repository.dart';
 import '../../data/admin_repository.dart';
 
@@ -332,11 +333,16 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
     String role = usuario.role;
     bool ativo = usuario.ativo;
     final permissoes = Map<String, bool>.from(usuario.permissoes);
+    bool isProprioUsuario = false;
+    try {
+      isProprioUsuario = usuario.id == supabaseClient.auth.currentUser?.id;
+    } catch (_) {}
 
     final salvou = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) {
         bool salvando = false;
+        String? erro;
         return StatefulBuilder(
           builder: (context, setModalState) => AlertDialog(
             title: Text(
@@ -353,6 +359,24 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (isProprioUsuario) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'Por segurança, você não pode rebaixar nem desativar sua própria conta de SuperAdmin.',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                    ],
                     DropdownButtonFormField<String>(
                       initialValue: role,
                       decoration: const InputDecoration(labelText: 'Perfil'),
@@ -370,9 +394,11 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                           child: Text('SuperAdmin'),
                         ),
                       ],
-                      onChanged: (v) {
-                        if (v != null) setModalState(() => role = v);
-                      },
+                      onChanged: isProprioUsuario
+                          ? null
+                          : (v) {
+                              if (v != null) setModalState(() => role = v);
+                            },
                     ),
                     const SizedBox(height: 10),
                     SwitchListTile(
@@ -386,7 +412,9 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                       ),
                       value: ativo,
                       activeThumbColor: AppColors.primaryDark,
-                      onChanged: (v) => setModalState(() => ativo = v),
+                      onChanged: isProprioUsuario
+                          ? null
+                          : (v) => setModalState(() => ativo = v),
                     ),
                     const Divider(),
                     Text(
@@ -415,6 +443,16 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                         },
                       );
                     }),
+                    if (erro != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        erro!,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: AppColors.statusComPendencia,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -428,15 +466,26 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                 onPressed: salvando
                     ? null
                     : () async {
-                        setModalState(() => salvando = true);
-                        await widget.repository.atualizarUsuario(
-                          id: usuario.id,
-                          role: role,
-                          ativo: ativo,
-                          permissoes: permissoes,
-                        );
-                        if (dialogCtx.mounted) {
-                          Navigator.pop(dialogCtx, true);
+                        setModalState(() {
+                          salvando = true;
+                          erro = null;
+                        });
+                        try {
+                          await widget.repository.atualizarUsuario(
+                            id: usuario.id,
+                            role: role,
+                            ativo: ativo,
+                            permissoes: permissoes,
+                          );
+                          if (dialogCtx.mounted) {
+                            Navigator.pop(dialogCtx, true);
+                          }
+                        } catch (e) {
+                          setModalState(() {
+                            salvando = false;
+                            erro =
+                                e.toString().replaceFirst('Exception: ', '');
+                          });
                         }
                       },
                 child: Text(salvando ? 'Salvando...' : 'Salvar'),
