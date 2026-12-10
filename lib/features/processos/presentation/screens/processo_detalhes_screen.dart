@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../consultor/data/consultor_repository.dart';
 import '../../../pendencias/data/pendencias_repository.dart';
 import '../../../pendencias/models/pendencia_model.dart';
 import '../../../pendencias/presentation/screens/pendencias_acoes_screen.dart';
@@ -15,12 +16,16 @@ class ProcessoDetalhesScreen extends StatefulWidget {
   final ProcessoModel processo;
   final ProcessoDetalhesRepository repository;
   final PendenciasRepository pendenciasRepository;
+  final ConsultorRepository consultorRepository;
+  final bool? permiteEnviarDocumentos;
 
   const ProcessoDetalhesScreen({
     super.key,
     required this.processo,
     this.repository = const ProcessoDetalhesRepository(),
     this.pendenciasRepository = const PendenciasRepository(),
+    this.consultorRepository = const ConsultorRepository(),
+    this.permiteEnviarDocumentos,
   });
 
   @override
@@ -31,10 +36,15 @@ class _ProcessoDetalhesScreenState extends State<ProcessoDetalhesScreen> {
   late ProcessoDetalhesBundle _bundle;
   bool _isLoading = true;
   bool _hasChanges = false;
+  bool _podeEnviarDocumentos = false;
 
   @override
   void initState() {
     super.initState();
+    _podeEnviarDocumentos = widget.permiteEnviarDocumentos ?? false;
+    if (widget.permiteEnviarDocumentos == null) {
+      _carregarPermissao();
+    }
     if (!ProcessoDetalhesRepository.isValidUuid(widget.processo.id)) {
       _bundle = ProcessoDetalhesRepository.ensureDemoBundle(widget.processo);
       _isLoading = false;
@@ -47,6 +57,14 @@ class _ProcessoDetalhesScreenState extends State<ProcessoDetalhesScreen> {
       );
       _carregarDetalhes();
     }
+  }
+
+  Future<void> _carregarPermissao() async {
+    final perfil = await widget.consultorRepository.getPerfilAcessoAtual();
+    if (!mounted) return;
+    setState(() {
+      _podeEnviarDocumentos = perfil.isConsultorOuAdmin;
+    });
   }
 
   Future<void> _carregarDetalhes() async {
@@ -453,7 +471,9 @@ class _ProcessoDetalhesScreenState extends State<ProcessoDetalhesScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${pendentesAbertas.length} ${pendentesAbertas.length == 1 ? "pendência aguardando envio" : "pendências aguardando envio"}',
+                    _podeEnviarDocumentos
+                        ? '${pendentesAbertas.length} ${pendentesAbertas.length == 1 ? "pendência aguardando envio" : "pendências aguardando envio"}'
+                        : '${pendentesAbertas.length} ${pendentesAbertas.length == 1 ? "pendência identificada" : "pendências identificadas"}',
                     style: GoogleFonts.poppins(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
@@ -465,21 +485,68 @@ class _ProcessoDetalhesScreenState extends State<ProcessoDetalhesScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              proximoPrazo != null
-                  ? 'Envie os documentos solicitados até ${_formatDate(proximoPrazo)} para conferência da consultoria.'
-                  : 'O órgão ambiental solicitou documentação complementar para este processo.',
+              _podeEnviarDocumentos
+                  ? (proximoPrazo != null
+                      ? 'Envie os documentos solicitados até ${_formatDate(proximoPrazo)} para conferência da consultoria.'
+                      : 'O órgão ambiental solicitou documentação complementar para este processo.')
+                  : (proximoPrazo != null
+                      ? 'Prazo previsto até ${_formatDate(proximoPrazo)}. Acompanhe os itens pendentes abaixo:'
+                      : 'Acompanhe os itens pendentes identificados pelo consultor ou órgão ambiental:'),
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 color: AppColors.textPrimary,
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 14),
-            ElevatedButton.icon(
-              onPressed: _abrirPendencias,
-              icon: const Icon(Icons.upload_file_rounded, size: 19),
-              label: const Text('Resolver pendências e enviar documentos'),
-            ),
+            if (_podeEnviarDocumentos) ...[
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: _abrirPendencias,
+                icon: const Icon(Icons.upload_file_rounded, size: 19),
+                label: const Text('Resolver pendências e enviar documentos'),
+              ),
+            ] else ...[
+              const SizedBox(height: 10),
+              ...pendentesAbertas.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 5),
+                        child: Icon(
+                          Icons.circle,
+                          size: 6,
+                          color: AppColors.statusComPendencia,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          item.dataLimite != null
+                              ? '${item.titulo} (Prazo: ${_formatDate(item.dataLimite!)})'
+                              : item.titulo,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Modo acompanhamento: o envio e a atualização de documentos são realizados pelo consultor responsável.',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ],
         ),
       );

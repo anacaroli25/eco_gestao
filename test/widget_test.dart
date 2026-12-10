@@ -105,7 +105,7 @@ void main() {
   );
 
   testWidgets(
-    'Tela 04 exibe detalhes, linha do tempo, documentos e botão de pendências',
+    'Tela 04 exibe detalhes, linha do tempo, documentos e pendências somente leitura para cliente',
     (WidgetTester tester) async {
       await tester.pumpWidget(
         EcoGestaoApp(
@@ -126,6 +126,12 @@ void main() {
       );
       expect(
         find.text('Resolver pendências e enviar documentos'),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Modo acompanhamento: o envio e a atualização de documentos são realizados pelo consultor responsável.',
+        ),
         findsOneWidget,
       );
     },
