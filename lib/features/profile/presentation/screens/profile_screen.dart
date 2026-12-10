@@ -128,6 +128,133 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _abrirAlterarSenha() async {
+    final novaSenhaCtrl = TextEditingController();
+    final confirmaSenhaCtrl = TextEditingController();
+    bool ocultar = true;
+
+    final alterou = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        bool salvando = false;
+        String? erro;
+        return StatefulBuilder(
+          builder: (context, setModalState) => AlertDialog(
+            title: Text(
+              'Alterar senha',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                fontSize: 17,
+              ),
+            ),
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: novaSenhaCtrl,
+                    obscureText: ocultar,
+                    decoration: InputDecoration(
+                      labelText: 'Nova senha *',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          ocultar
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                        ),
+                        onPressed: () =>
+                            setModalState(() => ocultar = !ocultar),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: confirmaSenhaCtrl,
+                    obscureText: ocultar,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirmar nova senha *',
+                      prefixIcon: Icon(Icons.lock_outline_rounded),
+                    ),
+                  ),
+                  if (erro != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      erro!,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColors.statusComPendencia,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed:
+                    salvando ? null : () => Navigator.pop(dialogCtx, false),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: salvando
+                    ? null
+                    : () async {
+                        final nova = novaSenhaCtrl.text;
+                        final confirma = confirmaSenhaCtrl.text;
+                        if (nova.length < 6) {
+                          setModalState(() {
+                            erro = 'A nova senha deve ter pelo menos 6 caracteres.';
+                          });
+                          return;
+                        }
+                        if (nova != confirma) {
+                          setModalState(() {
+                            erro = 'As senhas não conferem.';
+                          });
+                          return;
+                        }
+                        setModalState(() {
+                          salvando = true;
+                          erro = null;
+                        });
+                        try {
+                          await supabaseClient.auth.updateUser(
+                            UserAttributes(password: nova),
+                          );
+                          if (dialogCtx.mounted) {
+                            Navigator.pop(dialogCtx, true);
+                          }
+                        } catch (e) {
+                          setModalState(() {
+                            salvando = false;
+                            erro = AuthService.mapErrorMessage(e);
+                          });
+                        }
+                      },
+                child: Text(salvando ? 'Salvando...' : 'Salvar senha'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    novaSenhaCtrl.dispose();
+    confirmaSenhaCtrl.dispose();
+
+    if (alterou == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Senha alterada com sucesso!'),
+          backgroundColor: AppColors.primaryDark,
+        ),
+      );
+    }
+  }
+
   Future<void> _confirmSignOut() async {
     final shouldLogout = await showDialog<bool>(
       context: context,
@@ -346,7 +473,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _abrirAlterarSenha,
+            icon: const Icon(Icons.lock_reset_rounded),
+            label: const Text('Alterar senha'),
+          ),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.statusComPendencia,

@@ -330,6 +330,9 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
   }
 
   Future<void> _editarUsuario(UsuarioSistemaModel usuario) async {
+    final nomeCtrl = TextEditingController(text: usuario.nomeCompleto);
+    final cpfCtrl = TextEditingController(text: usuario.cpfCnpj ?? '');
+    final telCtrl = TextEditingController(text: usuario.telefone ?? '');
     String role = usuario.role;
     bool ativo = usuario.ativo;
     final permissoes = Map<String, bool>.from(usuario.permissoes);
@@ -346,7 +349,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
         return StatefulBuilder(
           builder: (context, setModalState) => AlertDialog(
             title: Text(
-              'Permissões: ${usuario.nomeCompleto}',
+              'Editar: ${usuario.nomeCompleto}',
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600,
                 fontSize: 16.5,
@@ -377,6 +380,27 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                         ),
                       ),
                     ],
+                    TextField(
+                      controller: nomeCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome completo *',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: cpfCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'CPF / CNPJ',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: telCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Telefone',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: role,
                       decoration: const InputDecoration(labelText: 'Perfil'),
@@ -478,6 +502,12 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                 onPressed: salvando
                     ? null
                     : () async {
+                        if (nomeCtrl.text.trim().isEmpty) {
+                          setModalState(() {
+                            erro = 'Informe o nome completo do usuário.';
+                          });
+                          return;
+                        }
                         setModalState(() {
                           salvando = true;
                           erro = null;
@@ -485,6 +515,9 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                         try {
                           await widget.repository.atualizarUsuario(
                             id: usuario.id,
+                            nomeCompleto: nomeCtrl.text,
+                            cpfCnpj: cpfCtrl.text,
+                            telefone: telCtrl.text,
                             role: role,
                             ativo: ativo,
                             permissoes: permissoes,
@@ -508,14 +541,185 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
       },
     );
 
+    nomeCtrl.dispose();
+    cpfCtrl.dispose();
+    telCtrl.dispose();
+
     if (salvou == true && mounted) {
       await _carregarDados();
       widget.onDataChanged?.call();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Permissões atualizadas com sucesso!'),
+          content: Text('Usuário atualizado com sucesso!'),
           backgroundColor: AppColors.primaryDark,
+        ),
+      );
+    }
+  }
+
+  Future<void> _redefinirSenhaUsuario(UsuarioSistemaModel usuario) async {
+    final emailCtrl = TextEditingController();
+    final enviou = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        bool enviando = false;
+        String? erro;
+        return StatefulBuilder(
+          builder: (context, setModalState) => AlertDialog(
+            title: Text(
+              'Refazer senha: ${usuario.nomeCompleto}',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                fontSize: 16.5,
+              ),
+            ),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Informe o e-mail de acesso do usuário para enviar o link de redefinição de senha.',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'E-mail do usuário *',
+                      hintText: 'usuario@empresa.com',
+                    ),
+                  ),
+                  if (erro != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      erro!,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColors.statusComPendencia,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: enviando ? null : () => Navigator.pop(dialogCtx, false),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: enviando
+                    ? null
+                    : () async {
+                        setModalState(() {
+                          enviando = true;
+                          erro = null;
+                        });
+                        try {
+                          await widget.repository
+                              .enviarRedefinicaoSenha(emailCtrl.text);
+                          if (dialogCtx.mounted) {
+                            Navigator.pop(dialogCtx, true);
+                          }
+                        } catch (e) {
+                          setModalState(() {
+                            enviando = false;
+                            erro =
+                                e.toString().replaceFirst('Exception: ', '');
+                          });
+                        }
+                      },
+                child: Text(enviando ? 'Enviando...' : 'Enviar link'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    emailCtrl.dispose();
+
+    if (enviou == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Link de redefinição de senha enviado com sucesso!'),
+          backgroundColor: AppColors.primaryDark,
+        ),
+      );
+    }
+  }
+
+  Future<void> _excluirUsuario(UsuarioSistemaModel usuario) async {
+    bool isProprioUsuario = false;
+    try {
+      isProprioUsuario = usuario.id == supabaseClient.auth.currentUser?.id;
+    } catch (_) {}
+
+    if (isProprioUsuario) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Por segurança, você não pode excluir sua própria conta de SuperAdmin.',
+          ),
+          backgroundColor: AppColors.statusComPendencia,
+        ),
+      );
+      return;
+    }
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(
+          'Excluir usuário',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 17),
+        ),
+        content: Text(
+          'Deseja remover "${usuario.nomeCompleto}" do portal? Essa ação também exclui os processos vinculados a este perfil.',
+          style: GoogleFonts.inter(fontSize: 13.5, color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.statusComPendencia,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    try {
+      await widget.repository.excluirUsuario(usuario.id);
+      await _carregarDados();
+      widget.onDataChanged?.call();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Usuário removido com sucesso.'),
+          backgroundColor: AppColors.primaryDark,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.statusComPendencia,
         ),
       );
     }
@@ -703,7 +907,33 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                     ),
                     TextButton(
                       onPressed: () => _editarUsuario(u),
-                      child: const Text('Permissões'),
+                      child: const Text('Editar'),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Mais ações',
+                      onSelected: (acao) {
+                        if (acao == 'editar') {
+                          _editarUsuario(u);
+                        } else if (acao == 'senha') {
+                          _redefinirSenhaUsuario(u);
+                        } else if (acao == 'excluir') {
+                          _excluirUsuario(u);
+                        }
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: 'editar',
+                          child: Text('Editar perfil e permissões'),
+                        ),
+                        PopupMenuItem(
+                          value: 'senha',
+                          child: Text('Refazer senha'),
+                        ),
+                        PopupMenuItem(
+                          value: 'excluir',
+                          child: Text('Excluir usuário'),
+                        ),
+                      ],
                     ),
                   ],
                 ),

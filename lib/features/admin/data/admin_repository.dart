@@ -252,6 +252,9 @@ class AdminRepository {
 
   Future<void> atualizarUsuario({
     required String id,
+    String? nomeCompleto,
+    String? cpfCnpj,
+    String? telefone,
     required String role,
     required bool ativo,
     required Map<String, bool> permissoes,
@@ -264,17 +267,55 @@ class AdminRepository {
     }
 
     final agoraIso = DateTime.now().toUtc().toIso8601String();
+    final payload = <String, dynamic>{
+      'role': role,
+      'ativo': ativo,
+      'permissoes': permissoes,
+      'updated_at': agoraIso,
+    };
+
+    if (nomeCompleto != null && nomeCompleto.trim().isNotEmpty) {
+      payload['nome_completo'] = nomeCompleto.trim();
+    }
+    if (cpfCnpj != null) {
+      final cpfLimpo = cpfCnpj.trim();
+      payload['cpf_cnpj'] = cpfLimpo.isEmpty ? null : cpfLimpo;
+    }
+    if (telefone != null) {
+      final telLimpo = telefone.trim();
+      payload['telefone'] = telLimpo.isEmpty ? null : telLimpo;
+    }
+
     await supabaseClient
         .from('profiles')
-        .update({
-          'role': role,
-          'ativo': ativo,
-          'permissoes': permissoes,
-          'updated_at': agoraIso,
-        })
+        .update(payload)
         .eq('id', id)
         .select('id')
         .single();
+  }
+
+  Future<void> excluirUsuario(String id) async {
+    final meuId = supabaseClient.auth.currentUser?.id;
+    if (meuId != null && id == meuId) {
+      throw Exception(
+        'Por segurança, você não pode excluir sua própria conta de SuperAdmin.',
+      );
+    }
+
+    await supabaseClient
+        .from('profiles')
+        .delete()
+        .eq('id', id)
+        .select('id')
+        .single();
+  }
+
+  Future<void> enviarRedefinicaoSenha(String email) async {
+    final emailLimpo = email.trim();
+    if (emailLimpo.isEmpty || !emailLimpo.contains('@')) {
+      throw Exception('Informe um e-mail válido para redefinir a senha.');
+    }
+    await supabaseClient.auth.resetPasswordForEmail(emailLimpo);
   }
 
   String _traduzirErro(String raw) {

@@ -99,6 +99,7 @@ void main() {
 
       expect(find.text('Dados cadastrais'), findsOneWidget);
       expect(find.text('Salvar alterações'), findsOneWidget);
+      expect(find.text('Alterar senha'), findsOneWidget);
       expect(find.text('Sair da conta'), findsOneWidget);
     },
   );
